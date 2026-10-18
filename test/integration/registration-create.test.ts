@@ -7,7 +7,7 @@ import { build } from "../helpers/build";
 import { resetDb, prisma } from "../helpers/db";
 import { createShiftInfo } from "../helpers/fixtures";
 import { captureMail } from "../helpers/mail";
-import { computePrice } from "#app/routes/api/registrations/create.service";
+import { computePrice } from "#app/constants/pricing";
 
 interface CreateResponse {
   status: string;

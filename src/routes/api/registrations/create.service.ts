@@ -120,10 +120,8 @@ export const createRegistrations = async (
         const birthYear = new Date(dob).getUTCFullYear();
         const idCode = entry.idCode ? entry.idCode : null;
 
-        let childInstance: Child | null = null;
+        let childInstance: Child | null;
 
-        // As a first resort, try to use the ID code to check whether the child
-        // is already known in the camp database.
         if (idCode !== null) {
           childInstance = await tx.child.findUnique({
             where: { idCode },
@@ -133,16 +131,13 @@ export const createRegistrations = async (
             if (childInstance.name !== childName) {
               log.warn(
                 {
+                  regId: registrationId,
                   childId: childInstance.id,
-                  oldName: childInstance.name,
-                  newName: childName,
+                  storedName: childInstance.name,
+                  submittedName: childName,
                 },
-                "Overwriting child name",
+                "Submitted name differs from the stored child name",
               );
-              await tx.child.update({
-                where: { id: childInstance.id },
-                data: { name: childName },
-              });
             }
 
             // This should never happen, but better safe than sorry!
@@ -156,36 +151,23 @@ export const createRegistrations = async (
               );
             }
           }
-        }
-
-        // If the child was not found, then attempt to find one by name.
-        if (childInstance === null) {
+        } else {
           childInstance = await tx.child.findFirst({
-            where: { name: childName, sex },
+            where: {
+              name: childName,
+              sex,
+              OR: [{ birthYear }, { birthYear: null }],
+            },
+            // Prefer exact matches to partial ones (empty birth year).
+            orderBy: [{ birthYear: "desc" }, { id: "asc" }],
           });
-
-          if (childInstance !== null) {
-            if (
-              childInstance.birthYear &&
-              childInstance.birthYear !== birthYear
-            ) {
-              log.warn(
-                {
-                  childId: childInstance.id,
-                  childName: childInstance.name,
-                  existingBirthYear: childInstance.birthYear,
-                  submittedBirthYear: birthYear,
-                },
-                "Found match for child by name with a different year of birth",
-              );
-            }
-          }
         }
 
         const knownChild = childInstance !== null;
 
-        // Finally, if no child instance was found,
-        // assume that the child is not known and create a new entry.
+        // If no child instance was found, assume that the child is not known
+        // and create a new entry. If this was inaccurate, we can later fix it
+        // manually by reconnecting the registration to an existing child.
         if (childInstance === null) {
           childInstance = await tx.child.create({
             data: { name: childName, sex, birthYear, idCode },
@@ -231,6 +213,8 @@ export const createRegistrations = async (
             where: {
               childId: childInstance.id,
               shiftNr: entry.shiftNr,
+              contactEmail: entry.contactEmail.trim(),
+              visible: true,
             },
           });
           if (existingRegistration !== null) {

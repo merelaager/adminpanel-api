@@ -131,6 +131,9 @@ const plugin: FastifyPluginAsyncTypebox = async (fastify) => {
           [StatusCodes.NOT_FOUND]: FailResponse(
             Type.Object({ message: Type.String() }),
           ),
+          [StatusCodes.CONFLICT]: FailResponse(
+            Type.Object({ isRegistered: Type.String() }),
+          ),
         },
       },
     },
@@ -138,14 +141,22 @@ const plugin: FastifyPluginAsyncTypebox = async (fastify) => {
       const { userId } = getSessionUser(request);
       const { regId } = request.params;
 
-      const status = await patchRegistrationData(userId, regId, request.body);
+      const result = await patchRegistrationData(userId, regId, request.body);
 
       // Do not leak whether the reg does not exist or whether the
       // user has insufficient permissions.
-      if (!status) {
+      if (result === "not-found") {
         return reply.status(StatusCodes.NOT_FOUND).send(
           createFailResponse({
             message: `Registreerimist ei leitud või puuduvad piisavad õigused. (id: ${regId})`,
+          }),
+        );
+      }
+
+      if (result === "already-registered") {
+        return reply.status(StatusCodes.CONFLICT).send(
+          createFailResponse({
+            isRegistered: "Laps on selles vahetuses juba registreeritud.",
           }),
         );
       }

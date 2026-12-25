@@ -142,11 +142,14 @@ const refreshPriceIfNeeded = (
   return { ...patchData, priceToPay: computePrice(current.shiftNr, isOld) };
 };
 
+export type PatchRegistrationResult =
+  "not-found" | "already-registered" | "updated";
+
 export const patchRegistrationData = async (
   userId: number,
   regId: number,
   patchData: PatchRegistrationBody,
-) => {
+): Promise<PatchRegistrationResult> => {
   // TODO: avoid an extra request by querying the shift of the registration.
   // Get the shift of the registration and the child the registration pertains to.
   const regShift = await prisma.registration.findUnique({
@@ -161,7 +164,7 @@ export const patchRegistrationData = async (
   });
 
   if (!regShift) {
-    return false;
+    return "not-found";
   }
 
   // Fetch the user's registration edit permissions for the given shift.
@@ -171,7 +174,7 @@ export const patchRegistrationData = async (
     PermissionPrefixes.REGISTRATION_EDIT,
   );
 
-  if (regEditPermissions.size === 0) return false;
+  if (regEditPermissions.size === 0) return "not-found";
 
   const canEditPrice = regEditPermissions.has(
     Permissions.EDIT_REGISTRATION_PRICE,
@@ -180,7 +183,7 @@ export const patchRegistrationData = async (
     "priceToPay",
   ] as const satisfies readonly (keyof Registration)[];
   if (!canEditPrice && objectHasAllowedKey(patchData, priceEditKeys)) {
-    return false;
+    return "not-found";
   }
 
   const canEditRegistration = regEditPermissions.has(
@@ -191,7 +194,20 @@ export const patchRegistrationData = async (
     "isRegistered",
   ] as const satisfies readonly (keyof Registration)[];
   if (!canEditRegistration && objectHasAllowedKey(patchData, regEditKeys)) {
-    return false;
+    return "not-found";
+  }
+
+  // A child can only have one place in a shift.
+  if (patchData.isRegistered && !regShift.isRegistered) {
+    const acceptedRegistration = await prisma.registration.findFirst({
+      where: {
+        childId: regShift.childId,
+        shiftNr: regShift.shiftNr,
+        isRegistered: true,
+      },
+      select: { id: true },
+    });
+    if (acceptedRegistration) return "already-registered";
   }
 
   const isRegisteredKey = "isRegistered" satisfies keyof Registration;
@@ -237,7 +253,7 @@ export const patchRegistrationData = async (
     }
   });
 
-  return true;
+  return "updated";
 };
 
 export const syncCampers = async (): Promise<void> => {

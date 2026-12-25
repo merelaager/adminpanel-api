@@ -471,3 +471,20 @@ void test("only the owner can reissue bills", async () => {
   assert.equal((await reissue("boss1", bill.number)).statusCode, 403);
   assert.equal((await reissue("owner", 999999)).statusCode, 404);
 });
+
+void test("the bill email leaves out hidden repeat registrations", async () => {
+  await addChild("Kati", 1, "repeat@test.invalid", true);
+  const accepted = await prisma.registration.findUniqueOrThrow({
+    where: { id: regIds.Kati },
+  });
+  await prisma.registration.create({
+    data: { ...accepted, id: undefined, isRegistered: false, visible: false },
+  });
+
+  assert.equal((await send("boss1", "repeat@test.invalid")).statusCode, 200);
+  const message = mail.sent[mail.sent.length - 1];
+  assert.equal(message.to, "repeat@test.invalid");
+  const html = message.html as string;
+  assert.equal(html.split("<li>Kati (1. vahetus)</li>").length - 1, 1);
+  assert.ok(!html.includes("on reservnimekirjas"));
+});

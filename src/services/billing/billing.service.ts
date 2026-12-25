@@ -37,7 +37,7 @@ type ParentRegistration = Prisma.RegistrationGetPayload<{
 
 const fetchParentRegistrations = (email: string) =>
   prisma.registration.findMany({
-    where: { contactEmail: email },
+    where: { contactEmail: email, visible: true },
     select: parentRegistrationSelect,
     orderBy: { id: "asc" },
   });

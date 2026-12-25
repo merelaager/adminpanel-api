@@ -488,3 +488,17 @@ void test("the bill email leaves out hidden repeat registrations", async () => {
   assert.equal(html.split("<li>Kati (1. vahetus)</li>").length - 1, 1);
   assert.ok(!html.includes("on reservnimekirjas"));
 });
+
+void test("the reserve list shows the name the parent entered", async () => {
+  await addChild("Jaan", 1, "names@test.invalid", true);
+  await addChild("Stored Name", 1, "names@test.invalid", false);
+  await prisma.registration.update({
+    where: { id: regIds["Stored Name"] },
+    data: { childName: "Entered Name" },
+  });
+
+  assert.equal((await send("boss1", "names@test.invalid")).statusCode, 200);
+  const html = mail.sent[mail.sent.length - 1].html as string;
+  assert.ok(html.includes("<li>Entered Name (1. vahetus)</li>"));
+  assert.ok(!html.includes("Stored Name"));
+});

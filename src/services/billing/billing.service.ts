@@ -25,6 +25,7 @@ const parentRegistrationSelect = {
   isRegistered: true,
   isOld: true,
   priceToPay: true,
+  childName: true,
   contactName: true,
   contactEmail: true,
   child: { select: { name: true } },
@@ -234,9 +235,11 @@ const emailIssuedBill = async (
       ? [{ childName: r.child.name, shiftNr: r.shiftNr, billNr }]
       : [];
   });
+
+  // Use the provided name instead of DB name to avoid potential info leak.
   const reserve = registrations
     .filter((r) => !r.isRegistered)
-    .map((r) => ({ childName: r.child.name, shiftNr: r.shiftNr }));
+    .map((r) => ({ childName: r.childName, shiftNr: r.shiftNr }));
 
   const claimed = await prisma.bill.updateMany({
     where: { id: bill.id, sentAt: null },

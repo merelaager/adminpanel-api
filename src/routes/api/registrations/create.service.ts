@@ -171,6 +171,7 @@ export const createRegistrations = async (
           regOrder: currentOrder,
           regId: registrationId,
           childId: childInstance.id,
+          childName,
           idCode: entry.idCode || null,
           shiftNr: entry.shiftNr,
           isOld: isOld,

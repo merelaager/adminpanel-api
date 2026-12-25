@@ -85,6 +85,7 @@ model Record {
 model Registration {
   id            Int       @id @default(autoincrement()) @db.UnsignedInt
   childId       Int       @db.UnsignedInt
+  childName     String    @db.VarChar(255) // As entered by the parent, may differ from child.name.
   idCode        String?   @db.VarChar(255)
   shiftNr       Int       @db.UnsignedInt
   isRegistered  Boolean   @default(false)

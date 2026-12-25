@@ -111,6 +111,7 @@ export const createChildWithRegistration = async (opts: {
   const registration = await prisma.registration.create({
     data: {
       childId: child.id,
+      childName: opts.name,
       shiftNr: opts.shiftNr,
       regId: randomUUID(),
       regOrder: counter,

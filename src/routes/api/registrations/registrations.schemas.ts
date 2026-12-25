@@ -8,7 +8,7 @@ const STRING_MAX = 255;
 export type CreateRegistrationData = Static<typeof RegistrationCreationSchema>;
 
 export const RegistrationCreationSchema = Type.Object({
-  name: Type.String(),
+  name: Type.String({ maxLength: STRING_MAX }),
   idCode: Type.Optional(Type.String({ minLength: 11, maxLength: 11 })),
   sex: Type.Optional(Type.Union([Type.Literal("M"), Type.Literal("F")])),
   dob: Type.Optional(Type.String({ format: "date-time" })), // TypeBox uses ISO strings for date

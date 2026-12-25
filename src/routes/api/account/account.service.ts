@@ -8,7 +8,6 @@ import { hashPassword, validatePasswordPolicy } from "#app/lib/password";
 import { TOKEN_EXPIRY_MS } from "#app/constants/auth";
 import MailService from "#app/services/mail.service";
 
-// Always resolves without signalling whether the email exists (no enumeration).
 export const requestPasswordReset = async (
   email: string,
   mailer: Transporter,
@@ -17,7 +16,7 @@ export const requestPasswordReset = async (
 ): Promise<void> => {
   const userData = await prisma.user.findUnique({
     where: { email },
-    select: { id: true },
+    select: { id: true, email: true },
   });
 
   if (userData === null) {
@@ -31,7 +30,7 @@ export const requestPasswordReset = async (
 
   const mailService = new MailService(mailer, appUrl);
   try {
-    await mailService.sendPasswordResetToken(email, token);
+    await mailService.sendPasswordResetToken(userData.email!, token);
   } catch (err) {
     log.error({ err, email }, "Failed to send password reset email");
   }

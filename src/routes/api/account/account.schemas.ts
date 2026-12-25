@@ -1,8 +1,7 @@
 import { Type } from "@sinclair/typebox";
 
-// Split of the former ResetPasswordSchema union (§5, §8.7).
 export const PasswordResetRequestSchema = Type.Object({
-  email: Type.String(),
+  email: Type.String({ format: "email" }),
 });
 
 export const PasswordResetConfirmSchema = Type.Object({

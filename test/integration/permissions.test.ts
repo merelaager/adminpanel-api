@@ -43,6 +43,10 @@ before(async () => {
     roles: [{ shiftNr: 1, roleName: "boss" }],
   });
   await createUser({
+    username: "owner",
+    roles: [{ shiftNr: 1, roleName: "root" }],
+  });
+  await createUser({
     username: "instructor",
     roles: [{ shiftNr: 1, roleName: "instructor" }],
   });
@@ -112,6 +116,7 @@ before(async () => {
   for (const username of [
     "superroot",
     "boss",
+    "owner",
     "instructor",
     "helper",
     "viewer",
@@ -271,17 +276,42 @@ add("GET", "/api/registrations?shiftNr=1", undefined, [
 ]);
 
 // Mutating registration rows: target the reserve registration.
-add("PATCH", () => `/api/registrations/${reserveRegId}`, { isRegistered: true }, [
-  ["boss", 204],
+add(
+  "PATCH",
+  () => `/api/registrations/${reserveRegId}`,
+  { isRegistered: true },
+  [
+    ["boss", 204],
+    ["instructor", 404],
+    ["helper", 404],
+    ["viewer", 404],
+    ["outsider", 404],
+    ["norole", 404],
+  ],
+);
+
+add("PATCH", () => `/api/registrations/${reserveRegId}`, { priceToPay: 300 }, [
+  ["owner", 204],
+  ["boss", 404],
   ["instructor", 404],
-  ["helper", 404],
-  ["viewer", 404],
-  ["outsider", 404],
-  ["norole", 404],
 ]);
 
-add("PATCH", () => `/api/registrations/${reserveRegId}`, { pricePaid: 10 }, [
+add("GET", "/api/payments/accounts", undefined, [
+  ["owner", 200],
+  ["boss", 403],
+  ["norole", 403],
+]);
+
+add("POST", "/api/payments", { reference: "999999", amountCents: 10000 }, [
+  ["owner", 404],
+  ["boss", 403],
+  ["instructor", 403],
+  ["norole", 403],
+]);
+
+add("PATCH", () => `/api/registrations/${reserveRegId}`, { isOld: false }, [
   ["boss", 204],
+  ["instructor", 404],
 ]);
 
 add(
@@ -303,6 +333,7 @@ add(
   { email: "bill-parent@test.invalid" },
   [
     ["boss", 201],
+    ["outsider", 404],
     ["instructor", 403],
     ["helper", 403],
     ["viewer", 403],
@@ -313,18 +344,20 @@ add(
 
 add("GET", () => `/api/bills/${capturedBillNr}`, undefined, [
   ["boss", 200],
+  ["outsider", 404],
   ["helper", 403],
 ]);
 
 add("GET", "/api/bills/999999", undefined, [["boss", 404]]);
 
-add("POST", "/api/notifications/bills", { email: "bill-parent@test.invalid" }, [
-  ["boss", 204],
+add("POST", "/api/bills/send", { email: "bill-parent@test.invalid" }, [
+  ["outsider", 404],
+  ["boss", 200],
   ["instructor", 403],
   ["helper", 403],
 ]);
 
-add("POST", "/api/notifications/bills", { email: "nobody@test.invalid" }, [
+add("POST", "/api/bills/send", { email: "nobody@test.invalid" }, [
   ["boss", 404],
 ]);
 
@@ -364,13 +397,17 @@ add("DELETE", () => `/api/grades/${tentScoreId}`, undefined, [
 
 add("DELETE", "/api/grades/999999", undefined, [["boss", 204]]);
 
-add("PATCH", () => `/api/users/${bossId}`, { currentShift: 1 }, [["boss", 204]]);
+add("PATCH", () => `/api/users/${bossId}`, { currentShift: 1 }, [
+  ["boss", 204],
+]);
 
 add("PATCH", () => `/api/users/${bossId}`, { currentShift: 1 }, [
   ["instructor", 403],
 ]);
 
-add("PATCH", () => `/api/users/${bossId}`, { currentShift: 2 }, [["boss", 403]]);
+add("PATCH", () => `/api/users/${bossId}`, { currentShift: 2 }, [
+  ["boss", 403],
+]);
 
 add("GET", () => `/api/records?childId=${billChildId}`, undefined, [
   ["boss", 200],
@@ -449,13 +486,15 @@ void test("boss can download the shift PDF as a non-empty application/pdf", asyn
     headers: { cookie: cookies.boss },
   });
   assert.equal(res.statusCode, 200);
-  assert.ok(res.headers["content-type"]?.toString().startsWith("application/pdf"));
+  assert.ok(
+    res.headers["content-type"]?.toString().startsWith("application/pdf"),
+  );
   assert.ok(res.rawPayload.length > 0);
 });
 
-void test("the bill notification marked the registration as notified", async () => {
-  const reg = await prisma.registration.findUniqueOrThrow({
-    where: { id: billRegId },
+void test("the bill notification marked the bill as sent", async () => {
+  const bill = await prisma.bill.findFirstOrThrow({
+    where: { items: { some: { registrationId: billRegId } } },
   });
-  assert.equal(reg.notifSent, true);
+  assert.notEqual(bill.sentAt, null);
 });

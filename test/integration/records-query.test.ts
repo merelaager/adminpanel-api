@@ -58,6 +58,7 @@ before(async () => {
   await prisma.registration.create({
     data: {
       childId,
+      childName: child.name,
       shiftNr: 2,
       regId: randomUUID(),
       regOrder: registration.regOrder + 1000,

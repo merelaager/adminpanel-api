@@ -12,6 +12,9 @@ export enum Permissions {
   VIEW_SHIFT_PERMISSIONS = "shift.view.permissions",
   EDIT_SHIFT_BASIC = "shift.edit.basic",
   EDIT_SHIFT_MEMBERS = "shift.edit.members",
+  SEND_BILLS = "bill.send",
+  RECORD_PAYMENTS = "payment.record",
+  REISSUE_BILLS = "bill.reissue",
 }
 
 export enum PermissionPrefixes {

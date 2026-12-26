@@ -15,6 +15,9 @@ const ROLE_PERMISSIONS: Record<RoleName, readonly Permissions[]> = {
     Permissions.VIEW_REGISTRATION_FULL,
     Permissions.EDIT_REGISTRATION_PRICE,
     Permissions.EDIT_REGISTRATION_IS_REGISTERED,
+    Permissions.SEND_BILLS,
+    Permissions.RECORD_PAYMENTS,
+    Permissions.REISSUE_BILLS,
     Permissions.DELETE_REGISTRATION,
     Permissions.VIEW_SHIFT_PERMISSIONS,
     Permissions.EDIT_SHIFT_MEMBERS,
@@ -24,8 +27,8 @@ const ROLE_PERMISSIONS: Record<RoleName, readonly Permissions[]> = {
     Permissions.VIEW_REGISTRATION_PERSONAL_INFO,
     Permissions.VIEW_REGISTRATION_PRICE,
     Permissions.VIEW_REGISTRATION_CONTACT,
-    Permissions.EDIT_REGISTRATION_PRICE,
     Permissions.EDIT_REGISTRATION_IS_REGISTERED,
+    Permissions.SEND_BILLS,
     Permissions.DELETE_REGISTRATION,
     Permissions.VIEW_SHIFT_PERMISSIONS,
     Permissions.EDIT_SHIFT_MEMBERS,
@@ -74,5 +77,15 @@ export const seedRolesAndPermissions = async (
         create: { roleId: role.id, permissionId },
       });
     }
+
+    // The lists above should be the authoritative permission sets.
+    await client.rolePermission.deleteMany({
+      where: {
+        roleId: role.id,
+        permission: {
+          permissionName: { notIn: [...ROLE_PERMISSIONS[roleName]] },
+        },
+      },
+    });
   }
 };

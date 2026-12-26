@@ -1,16 +1,19 @@
 import { Static, Type } from "@sinclair/typebox";
 
+import { SHIFT_PRICES } from "#app/constants/pricing";
+import { BillSummarySchema } from "#app/routes/api/bills/bills.schemas";
+
 const STRING_MAX = 255;
 
 export type CreateRegistrationData = Static<typeof RegistrationCreationSchema>;
 
 export const RegistrationCreationSchema = Type.Object({
-  name: Type.String(),
+  name: Type.String({ maxLength: STRING_MAX }),
   idCode: Type.Optional(Type.String({ minLength: 11, maxLength: 11 })),
   sex: Type.Optional(Type.Union([Type.Literal("M"), Type.Literal("F")])),
   dob: Type.Optional(Type.String({ format: "date-time" })), // TypeBox uses ISO strings for date
   addendum: Type.Optional(Type.String({ maxLength: STRING_MAX })),
-  shiftNr: Type.Integer({ minimum: 1, maximum: 4 }), // TODO: make the shift max dynamic
+  shiftNr: Type.Integer({ minimum: 1, maximum: SHIFT_PRICES.length }),
   isNew: Type.Boolean(),
   shirtSize: Type.String({ maxLength: 10 }),
   road: Type.String({ maxLength: STRING_MAX }),
@@ -55,10 +58,8 @@ export const FilteredRegistrationSchema = Type.Object({
   county: Type.Optional(Type.String()),
   country: Type.Optional(Type.String()),
   addendum: Type.Optional(Type.Union([Type.Null(), Type.String()])),
-  pricePaid: Type.Optional(Type.Integer()),
   priceToPay: Type.Optional(Type.Integer()),
-  notifSent: Type.Optional(Type.Boolean()),
-  billId: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
+  bill: Type.Optional(Type.Union([Type.Null(), BillSummarySchema])),
   contactName: Type.Optional(Type.String()),
   contactNumber: Type.Optional(Type.String()),
   contactEmail: Type.Optional(Type.String()),
@@ -71,7 +72,6 @@ export const PatchRegistrationSchema = Type.Object(
   {
     isRegistered: Type.Optional(Type.Boolean()),
     isOld: Type.Optional(Type.Boolean()),
-    pricePaid: Type.Optional(Type.Integer({ minimum: 0 })),
     priceToPay: Type.Optional(Type.Integer({ minimum: 0 })),
   },
   {

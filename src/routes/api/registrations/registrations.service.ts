@@ -9,6 +9,8 @@ import {
 import { PermissionPrefixes, Permissions } from "#app/constants/permissions";
 import { toggleRecord } from "#app/services/camp-records.service";
 import { logChanges } from "#app/services/change-log.service";
+import { computePrice } from "#app/constants/pricing";
+import { fetchBillSummaries } from "#app/services/billing/bill-status.service";
 
 import type {
   FilteredRegistrationSchema,
@@ -76,10 +78,8 @@ export const fetchRegistrations = async (
       country: canViewPII,
       addendum: canViewPII,
       // Financial permission needed
-      pricePaid: canViewFinancial,
       priceToPay: canViewFinancial,
-      notifSent: canViewFinancial,
-      billId: canViewFinancial,
+      billItem: { select: { billId: true } },
       // Contact permission needed
       contactName: canViewContact,
       contactNumber: canViewContact,
@@ -89,6 +89,10 @@ export const fetchRegistrations = async (
   });
 
   const currentDate = new Date();
+  const billIds = rawRegistrations.flatMap((r) =>
+    r.billItem ? [r.billItem.billId] : [],
+  );
+  const bills = await fetchBillSummaries(canViewFinancial ? billIds : []);
 
   const registrations: FilteredRegistrationSchema[] = rawRegistrations.map(
     (registration) => {
@@ -102,13 +106,19 @@ export const fetchRegistrations = async (
         ...registration.child,
         currentAge: getAgeAtDate(registration.birthday, currentDate),
       };
+      const { billItem, ...fields } = registration;
       const newRegistration: FilteredRegistrationSchema = {
-        ...registration,
+        ...fields,
         birthday: registration.birthday.toISOString(),
         child,
       };
       if (!canViewPII) {
         delete newRegistration.birthday;
+      }
+      if (canViewFinancial) {
+        newRegistration.bill = billItem
+          ? (bills.get(billItem.billId) ?? null)
+          : null;
       }
       return newRegistration;
     },
@@ -117,20 +127,44 @@ export const fetchRegistrations = async (
   return { status: "ok", registrations };
 };
 
+const refreshPriceIfNeeded = (
+  current: Pick<Registration, "shiftNr" | "isOld" | "priceToPay">,
+  patchData: PatchRegistrationBody,
+): PatchRegistrationBody => {
+  const { isOld } = patchData;
+  if (isOld === undefined || isOld === current.isOld) return patchData;
+  if (patchData.priceToPay !== undefined) return patchData;
+
+  if (current.priceToPay !== computePrice(current.shiftNr, current.isOld)) {
+    return patchData;
+  }
+
+  return { ...patchData, priceToPay: computePrice(current.shiftNr, isOld) };
+};
+
+export type PatchRegistrationResult =
+  "not-found" | "already-registered" | "updated";
+
 export const patchRegistrationData = async (
   userId: number,
   regId: number,
   patchData: PatchRegistrationBody,
-) => {
+): Promise<PatchRegistrationResult> => {
   // TODO: avoid an extra request by querying the shift of the registration.
   // Get the shift of the registration and the child the registration pertains to.
   const regShift = await prisma.registration.findUnique({
     where: { id: regId },
-    select: { shiftNr: true, childId: true, isRegistered: true },
+    select: {
+      shiftNr: true,
+      childId: true,
+      isRegistered: true,
+      isOld: true,
+      priceToPay: true,
+    },
   });
 
   if (!regShift) {
-    return false;
+    return "not-found";
   }
 
   // Fetch the user's registration edit permissions for the given shift.
@@ -140,17 +174,16 @@ export const patchRegistrationData = async (
     PermissionPrefixes.REGISTRATION_EDIT,
   );
 
-  if (regEditPermissions.size === 0) return false;
+  if (regEditPermissions.size === 0) return "not-found";
 
   const canEditPrice = regEditPermissions.has(
     Permissions.EDIT_REGISTRATION_PRICE,
   );
   const priceEditKeys = [
-    "pricePaid",
     "priceToPay",
   ] as const satisfies readonly (keyof Registration)[];
   if (!canEditPrice && objectHasAllowedKey(patchData, priceEditKeys)) {
-    return false;
+    return "not-found";
   }
 
   const canEditRegistration = regEditPermissions.has(
@@ -161,7 +194,20 @@ export const patchRegistrationData = async (
     "isRegistered",
   ] as const satisfies readonly (keyof Registration)[];
   if (!canEditRegistration && objectHasAllowedKey(patchData, regEditKeys)) {
-    return false;
+    return "not-found";
+  }
+
+  // A child can only have one place in a shift.
+  if (patchData.isRegistered && !regShift.isRegistered) {
+    const acceptedRegistration = await prisma.registration.findFirst({
+      where: {
+        childId: regShift.childId,
+        shiftNr: regShift.shiftNr,
+        isRegistered: true,
+      },
+      select: { id: true },
+    });
+    if (acceptedRegistration) return "already-registered";
   }
 
   const isRegisteredKey = "isRegistered" satisfies keyof Registration;
@@ -169,7 +215,7 @@ export const patchRegistrationData = async (
   await prisma.$transaction(async (tx) => {
     await tx.registration.update({
       where: { id: regId },
-      data: patchData,
+      data: refreshPriceIfNeeded(regShift, patchData),
     });
 
     // If the child is registered, the camp record must be updated accordingly.
@@ -207,7 +253,7 @@ export const patchRegistrationData = async (
     }
   });
 
-  return true;
+  return "updated";
 };
 
 export const syncCampers = async (): Promise<void> => {

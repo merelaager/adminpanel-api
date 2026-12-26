@@ -7,7 +7,7 @@ import { build } from "../helpers/build";
 import { resetDb, prisma } from "../helpers/db";
 import { createShiftInfo } from "../helpers/fixtures";
 import { captureMail } from "../helpers/mail";
-import { computePrice } from "#app/routes/api/registrations/create.service";
+import { computePrice } from "#app/constants/pricing";
 
 interface CreateResponse {
   status: string;
@@ -80,6 +80,7 @@ void test("a known ID code links to the child and keeps the stored name", async 
   const reg = await register({ name: "Other Name", idCode });
   assert.equal(reg.childId, child.id);
   assert.equal(reg.child.name, "Stored Name");
+  assert.equal(reg.childName, "Other Name");
 });
 
 void test("an unknown ID code creates a new child even if the details match", async () => {

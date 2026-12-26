@@ -60,19 +60,25 @@ export const forceSyncRecords = async (
 
   const shiftStartDate = shiftInfo.startDate;
 
+  // A child can have several registrations for the shift, of which one is accepted.
+  const registeredChildIds = new Set(
+    registrations.filter((r) => r.isRegistered).map((r) => r.childId),
+  );
+
   registrations.forEach((registration) => {
+    const isRegistered = registeredChildIds.has(registration.childId);
     const record = records.find(
       (record) => record.childId === registration.childId,
     );
 
     // A record exists but is out of sync with the registrations.
-    if (record && record.isActive !== registration.isRegistered) {
+    if (record && record.isActive !== isRegistered) {
       if (record.isActive) recordsToDeactivate.push(record.id);
       else recordsToActivate.push(record.id);
     }
 
     // No shift record exists but should, as the camper is registered.
-    if (!record && registration.isRegistered) {
+    if (!record && isRegistered) {
       childrenToRecord.set(registration.childId, {
         childId: registration.childId,
         shiftNr,

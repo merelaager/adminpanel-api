@@ -183,6 +183,7 @@ model ShiftInfo {
   bossName         String         @db.VarChar(255)
   bossEmail        String         @db.VarChar(255)
   bossPhone        String         @db.VarChar(255)
+  bossPhonePublic  Boolean        @default(true)
   startDate        DateTime       @db.Date
   length           Int            @db.UnsignedInt
   createdAt        DateTime       @default(now()) @db.DateTime(0)
